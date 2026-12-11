@@ -1,6 +1,6 @@
 // ai-task-dashboard/app/page.tsx
 import TaskDashboard, { Task } from '@/components/TaskDashboard';
-import { sql } from '@vercel/postgres';
+import { sql, parseJsonArray } from '@/lib/db';
 
 export const dynamic = 'force-dynamic';
 
@@ -32,13 +32,14 @@ export default async function Home() {
         image_url: row.image_url || undefined,
         image_urls: urls,
         is_sent: Boolean(row.is_sent),
-        likes: Array.isArray(row.likes) ? row.likes : [],
+        likes: parseJsonArray(row.likes),
         last_activity_at: row.last_activity_at,
         comments: commentRows
           .filter(c => String(c.task_id) === String(row.id))
           .map(c => ({
             ...c,
-            likes: Array.isArray(c.likes) ? c.likes : []
+            likes: parseJsonArray(c.likes),
+            image_urls: parseJsonArray(c.image_urls)
           }))
       };
     });

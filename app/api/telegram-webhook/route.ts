@@ -1,13 +1,14 @@
 // ai-task-dashboard/app/api/telegram-webhook/route.ts
 import { NextResponse } from 'next/server';
 import { sendTelegramNotification } from '@/lib/telegram';
-import { sql } from '@vercel/postgres';
-import { put } from '@vercel/blob';
+import { sql } from '@/lib/db';
+import { putImage } from '@/lib/storage';
+import { getEnv } from '@/lib/cf';
 
 export async function POST(request: Request) {
   try {
-    const body = await request.json();
-    const BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN;
+    const body: any = await request.json();
+    const BOT_TOKEN = getEnv().TELEGRAM_BOT_TOKEN || process.env.TELEGRAM_BOT_TOKEN;
 
     if (!body.message) return NextResponse.json({ ok: true });
 
@@ -28,17 +29,14 @@ export async function POST(request: Request) {
     if (msg.photo && msg.photo.length > 0) {
       const fileId = msg.photo[msg.photo.length - 1].file_id;
       const fileRes = await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/getFile?file_id=${fileId}`);
-      const fileData = await fileRes.json();
+      const fileData: any = await fileRes.json();
       if (fileData.ok) {
         const filePath = fileData.result.file_path;
         const imageRes = await fetch(`https://api.telegram.org/file/bot${BOT_TOKEN}/${filePath}`);
         const arrayBuffer = await imageRes.arrayBuffer();
         
         // --- 核心修正：加入 addRandomSuffix ---
-        const blob = await put(`tg_${fileId}.jpg`, arrayBuffer, { 
-          access: 'public',
-          addRandomSuffix: true 
-        });
+        const blob = await putImage(`tg_${fileId}.jpg`, arrayBuffer, 'image/jpeg');
         imageUrl = blob.url;
       }
     }

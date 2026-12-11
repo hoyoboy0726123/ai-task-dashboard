@@ -1,0 +1,32 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "ai-task-dashboard",
+  "account_id": "f3cd01403bd458fcb33f39284d79d5f1",
+  "main": ".open-next/worker.js",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "workers_dev": true,
+  "assets": {
+    "directory": ".open-next/assets",
+    "binding": "ASSETS"
+  },
+  "services": [
+    { "binding": "WORKER_SELF_REFERENCE", "service": "ai-task-dashboard" }
+  ],
+  // 資料庫：Cloudflare D1（從 Neon Postgres 複製過來）
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "ai-task-dashboard",
+      "database_id": "6bedf8a2-290e-4acf-8594-219605be03f2",
+      "migrations_dir": "migrations"
+    }
+  ],
+  // 圖片：Cloudflare R2（從 Vercel Blob 複製過來）
+  "r2_buckets": [
+    { "binding": "IMAGES_BUCKET", "bucket_name": "ai-task-dashboard-images" }
+  ],
+  "observability": { "enabled": true }
+  // 密鑰（不要寫在這裡）：TELEGRAM_BOT_TOKEN、TELEGRAM_CHAT_ID
+  // 用 `npx wrangler secret put <名稱>` 或在 Cloudflare 後台設定
+}

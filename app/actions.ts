@@ -1,8 +1,8 @@
 // ai-task-dashboard/app/actions.ts
 'use server';
 
-import { sql } from '@vercel/postgres';
-import { put } from '@vercel/blob';
+import { sql, NOW, parseJsonArray } from '@/lib/db';
+import { putImage } from '@/lib/storage';
 import { sendTelegramNotification } from '@/lib/telegram';
 import { revalidatePath } from 'next/cache';
 
@@ -26,7 +26,7 @@ export async function createTaskAction(prevState: ActionResult | null, formData:
     // 處理初始圖片 (如果有的話)
     for (const file of imageFiles) {
       if (file && typeof file === 'object' && 'size' in file && file.size > 0) {
-        const blob = await put(file.name || 'upload.jpg', file, { access: 'public', addRandomSuffix: true });
+        const blob = await putImage(file.name || 'upload.jpg', file);
         imageUrls.push(blob.url);
       }
     }
@@ -34,7 +34,7 @@ export async function createTaskAction(prevState: ActionResult | null, formData:
 
     const result = await sql`
       INSERT INTO tasks (title, description, image_url, image_urls, author_name, author_avatar, category_id, status, is_sent, last_activity_at)
-      VALUES (${title}, ${description || ''}, ${imageUrls[0] || ''}, ${imageUrlsJson}, ${authorName}, ${authorAvatar}, ${parseInt(categoryId)}, 'Pending', TRUE, CURRENT_TIMESTAMP)
+      VALUES (${title}, ${description || ''}, ${imageUrls[0] || ''}, ${imageUrlsJson}, ${authorName}, ${authorAvatar}, ${parseInt(categoryId)}, 'Pending', TRUE, ${NOW()})
       RETURNING id
     `;
 
@@ -48,12 +48,11 @@ export async function createTaskAction(prevState: ActionResult | null, formData:
 // --- 單張圖片追加 (解決大檔案傳輸限制) ---
 export async function appendImageToTaskAction(taskId: string, file: File) {
   try {
-    const blob = await put(file.name || 'append.jpg', file, { access: 'public', addRandomSuffix: true });
+    const blob = await putImage(file.name || 'append.jpg', file);
     
     // 獲取目前的圖片列表
     const task = await sql`SELECT image_urls FROM tasks WHERE id = ${taskId}`;
-    let urls = task.rows[0]?.image_urls || [];
-    if (!Array.isArray(urls)) urls = [];
+    let urls = parseJsonArray(task.rows[0]?.image_urls);
     
     urls.push(blob.url);
     const urlsJson = JSON.stringify(urls);
@@ -109,7 +108,7 @@ export async function addCommentAction(formData: FormData) {
     const imageUrls: string[] = [];
     for (const file of imageFiles) {
       if (file && typeof file === 'object' && 'size' in file && file.size > 0) {
-        const blob = await put(file.name || 'comment.jpg', file, { access: 'public', addRandomSuffix: true });
+        const blob = await putImage(file.name || 'comment.jpg', file);
         imageUrls.push(blob.url);
       }
     }
@@ -123,7 +122,7 @@ export async function addCommentAction(formData: FormData) {
     `;
     
     // 更新貼文的最後活動時間
-    await sql`UPDATE tasks SET last_activity_at = CURRENT_TIMESTAMP WHERE id = ${tid}`;
+    await sql`UPDATE tasks SET last_activity_at = ${NOW()} WHERE id = ${tid}`;
 
     revalidatePath('/');
     return { success: true };
@@ -147,7 +146,7 @@ export async function updateTaskAction(formData: FormData) {
     const imageUrls: string[] = [...existingImageUrls];
     for (const file of newImageFiles) {
       if (file && typeof file === 'object' && 'size' in file && file.size > 0) {
-        const blob = await put(file.name || 'update.jpg', file, { access: 'public', addRandomSuffix: true });
+        const blob = await putImage(file.name || 'update.jpg', file);
         imageUrls.push(blob.url);
       }
     }
@@ -157,7 +156,7 @@ export async function updateTaskAction(formData: FormData) {
       UPDATE tasks 
       SET title = ${title}, description = ${description}, status = ${status}, 
           image_urls = ${imageUrlsJson}, image_url = ${imageUrls[0] || ''},
-          last_activity_at = CURRENT_TIMESTAMP
+          last_activity_at = ${NOW()}
       WHERE id = ${id}
     `;
 
@@ -178,8 +177,7 @@ export async function toggleLikeAction(id: string | number, type: 'task' | 'comm
       ? await sql`SELECT likes FROM tasks WHERE id = ${id as string}`
       : await sql`SELECT likes FROM comments WHERE id = ${id as number}`;
     
-    let likes = result.rows[0]?.likes || [];
-    if (!Array.isArray(likes)) likes = [];
+    let likes = parseJsonArray(result.rows[0]?.likes);
 
     const existingIdx = likes.findIndex((l: any) => l.name === user.name);
 
@@ -194,12 +192,12 @@ export async function toggleLikeAction(id: string | number, type: 'task' | 'comm
     const likesJson = JSON.stringify(likes);
 
     if (type === 'task') {
-      await sql`UPDATE tasks SET likes = ${likesJson}, last_activity_at = CURRENT_TIMESTAMP WHERE id = ${id as string}`;
+      await sql`UPDATE tasks SET likes = ${likesJson}, last_activity_at = ${NOW()} WHERE id = ${id as string}`;
     } else {
       const comment = await sql`SELECT task_id FROM comments WHERE id = ${id as number}`;
       await sql`UPDATE comments SET likes = ${likesJson} WHERE id = ${id as number}`;
       if (comment.rows[0]) {
-        await sql`UPDATE tasks SET last_activity_at = CURRENT_TIMESTAMP WHERE id = ${comment.rows[0].task_id}`;
+        await sql`UPDATE tasks SET last_activity_at = ${NOW()} WHERE id = ${comment.rows[0].task_id}`;
       }
     }
 

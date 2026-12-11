@@ -1,14 +1,12 @@
-// ai-task-dashboard/app/api/check-env/route.ts
 import { NextResponse } from 'next/server';
+import { getEnv } from '@/lib/cf';
 
 export async function GET() {
-  const hasPostgres = !!process.env.POSTGRES_URL;
-  const hasBlob = !!process.env.BLOB_READ_WRITE_TOKEN;
-  
+  const env = getEnv();
   return NextResponse.json({
-    postgres_connected: hasPostgres,
-    blob_connected: hasBlob,
-    vercel_env: process.env.VERCEL_ENV || 'development',
-    tip: "If blob_connected is false, please check Environment Variables in Vercel Settings."
+    d1_connected: !!env.DB,
+    r2_connected: !!env.IMAGES_BUCKET,
+    telegram_configured: !!(env.TELEGRAM_BOT_TOKEN && env.TELEGRAM_CHAT_ID),
+    platform: 'cloudflare',
   });
 }

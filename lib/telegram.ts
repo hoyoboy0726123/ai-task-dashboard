@@ -1,8 +1,10 @@
 // ai-task-dashboard/lib/telegram.ts
-const BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN;
+import { getEnv } from './cf';
 
 export async function sendTelegramNotification(message: string) {
-  const chatId = process.env.TELEGRAM_CHAT_ID;
+  const env = getEnv();
+  const BOT_TOKEN = env.TELEGRAM_BOT_TOKEN || process.env.TELEGRAM_BOT_TOKEN;
+  const chatId = env.TELEGRAM_CHAT_ID || process.env.TELEGRAM_CHAT_ID;
   if (!BOT_TOKEN || !chatId) {
     console.warn("Telegram configuration missing (Token or Chat ID)");
     return false;

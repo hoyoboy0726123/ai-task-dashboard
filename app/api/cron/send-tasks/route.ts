@@ -1,5 +1,5 @@
 // ai-task-dashboard/app/api/cron/send-tasks/route.ts
-import { sql } from '@vercel/postgres';
+import { sql } from '@/lib/db';
 import { sendTelegramNotification } from '@/lib/telegram';
 import { NextResponse } from 'next/server';
 
@@ -18,7 +18,7 @@ export async function GET(request: Request) {
     const { rows } = await sql`
       SELECT * FROM tasks 
       WHERE scheduled_at <= ${now} 
-      AND is_sent = FALSE
+      AND is_sent = 0
     `;
 
     console.log(`Found ${rows.length} tasks to send.`);
@@ -33,7 +33,7 @@ export async function GET(request: Request) {
 
       if (success) {
         // 3. 標記為已發送
-        await sql`UPDATE tasks SET is_sent = TRUE WHERE id = ${task.id}`;
+        await sql`UPDATE tasks SET is_sent = 1 WHERE id = ${task.id}`;
       }
     }
 
